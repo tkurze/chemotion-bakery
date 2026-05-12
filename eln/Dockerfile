@@ -32,6 +32,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache \
 # ------------------------------------------------------------------------------
 FROM base AS asdf-enabled
 
+ARG TARGETARCH
+
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib \
     apt-get update -y && \
@@ -53,7 +55,7 @@ ENV PATH="${ASDF_DIR}/shims:${GEM_HOME}/bin:${GEM_HOME}/gems/bin:${ASDF_DIR}:${P
 
 # ASDF
 RUN --mount=type=cache,target=/cache,sharing=locked \
-    curl -sSL -o /cache/asdf.tar.gz "https://github.com/asdf-vm/asdf/releases/download/${ASDF_VERSION}/asdf-${ASDF_VERSION}-linux-amd64.tar.gz" && \
+    curl -sSL -o /cache/asdf.tar.gz "https://github.com/asdf-vm/asdf/releases/download/${ASDF_VERSION}/asdf-${ASDF_VERSION}-linux-${TARGETARCH}.tar.gz" && \
     tar -xzf /cache/asdf.tar.gz --one-top-level=/asdf && \
     chmod +x /asdf/asdf
 
@@ -74,8 +76,8 @@ RUN --mount=type=cache,target=/asdf/cache,sharing=locked \
     gem install bundler -v "${BUNDLER_VERSION}"
 
 # Ruby 2.7.8 comes with it's own openssl version, we have to copy it to the system
-RUN SSL_PATH="$(asdf where ruby)" && \
-    ln -s "${SSL_PATH}/openssl/lib/libcrypto.so.1.1" /lib/x86_64-linux-gnu/
+#RUN SSL_PATH="$(asdf where ruby)" &/& \
+#    ln -s "${SSL_PATH}/openssl/lib/libcrypto.so.1.1" /lib/x86_64-linux-gnu/
 
 
 # ------------------------------------------------------------------------------
@@ -192,6 +194,7 @@ RUN MAKEFLAGS="-j$(nproc)" && export MAKEFLAGS && \
 # ------------------------------------------------------------------------------
 FROM base AS eln-ruby-node
 
+ARG TARGETARCH
 ARG PANDOC_VERSION
 ARG RUBY_VERSION
 ARG NODE_VERSION
@@ -201,10 +204,14 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache \
     apt-get update -y && \
     apt-get install -y --no-install-recommends --autoremove --fix-missing \
         postgresql-client inkscape imagemagick librsvg2-bin locales ghostscript \
-        vim iproute2 sudo make git
+        vim iproute2 sudo make git gosu
 
 COPY --from=asdf-enabled /asdf/ /asdf/
-COPY --from=asdf-enabled /lib/x86_64-linux-gnu/libcrypto.so.1.1 /lib/x86_64-linux-gnu/
+#COPY --from=asdf-enabled /lib/x86_64-linux-gnu/libcrypto.so.1.1 /lib/x86_64-linux-gnu/
+COPY --from=asdf-enabled /lib/*/libcrypto.so.1.1 /usr/lib/
+# Falls libssl1.1 fehlt, installieren wir es (für Debian Bullseye Basis)
+RUN apt-get update && apt-get install -y libssl1.1 || apt-get install -y libssl-dev
+
 COPY --from=raw-eln /chemotion /chemotion
 COPY --from=bundle-installed /cache/bundle /cache/bundle
 COPY --from=bundle-installed /cache/gems /cache/gems
@@ -214,7 +221,8 @@ COPY ./additives/various/fontfix.conf /etc/fonts/conf.d/99-chemotion-fontfix.con
 COPY ./additives/various/policy.xml   /etc/ImageMagick-6/policy.xml
 COPY ./additives/embed/               /embed/
 
-RUN curl -L -o /tmp/pandoc.deb "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-1-amd64.deb" && \
+
+RUN curl -L -o /tmp/pandoc.deb "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-1-${TARGETARCH}.deb" && \
     dpkg -i /tmp/pandoc.deb && rm /tmp/pandoc.deb && \
     ln -s /embed/bin/chemotion /bin/chemotion && \
     cp /chemotion/app/.version /.version && \

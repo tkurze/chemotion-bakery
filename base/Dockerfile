@@ -5,6 +5,8 @@ FROM ${BASE} AS raw
 ARG TINI_VERSION="v0.19.0"
 ARG TZ=Europe/Berlin
 
+ARG TARGETARCH
+
 # Set timezone and locale configuration
 ENV TZ=${TZ} \
     LANG=en_US.UTF-8 \
@@ -21,12 +23,12 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib \
     apt-get update && apt-get -y upgrade && \
     apt-get install -y --no-install-recommends \
-        locales curl ca-certificates && \
+    locales curl ca-certificates && \
     locale-gen en_US.UTF-8
 
 # Minimal tools: tini, yq
-ADD https://github.com/krallin/tini/releases/download/${TINI_VERSION}/tini /tini
-ADD https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 /bin/yq
+ADD https://github.com/krallin/tini/releases/download/${TINI_VERSION}/tini-${TARGETARCH} /tini
+ADD https://github.com/mikefarah/yq/releases/latest/download/yq_linux_${TARGETARCH} /bin/yq
 RUN chmod +x /tini /bin/yq
 
 # ------------------------------------------------------------------------------

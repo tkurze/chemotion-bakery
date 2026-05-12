@@ -17,7 +17,12 @@ trap cleanup SIGINT
 
 cd /chemotion/app || exit 1
 [[ -n ${DROP_UID} && -n ${DROP_GID} ]] && {
-    DROP="/embed/bin/drop"
+    if [[ -x /embed/bin/drop ]] && /embed/bin/drop true >/dev/null 2>&1; then
+        DROP="/embed/bin/drop"
+    else
+        DROP="gosu ${DROP_UID}:${DROP_GID}"
+        echo "INFO: /embed/bin/drop unavailable on this architecture, using gosu fallback."
+    fi
 }
 
 if [[ "${CONFIG_ROLE}" == "eln" ]]; then
